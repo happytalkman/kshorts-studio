@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { exec, execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import https from 'https';
+import { createHighlightRecommendations, parseFfmpegSignals } from './shorts-analysis.cjs';
 import type {
   GenerateScriptRequest,
   RenderShortsRequest,
@@ -7613,47 +7614,18 @@ async function analyzeVideoInternal(videoPathRaw: string) {
       aspectRatio = `${width}:${height}`;
     }
 
-    // Identify up to 3 strategic 30~55s short clips based on golden ratio moments
-    const clips: import('../src/types').LongToShortsClip[] = [];
-
-    // Clip 1: Strong Hook Intro (0s to 45s or 55s)
-    const dur1 = Math.min(45, Math.max(10, Math.floor(totalDuration * 0.4)));
-    clips.push({
-      startTime: 0,
-      endTime: dur1,
-      duration: dur1,
-      title: '⚡ 임팩트 오프닝 하이라이트 (Hook Intro)',
-      highlightSummary: '영상의 핵심 주제가 집약된 인트로 3초 후킹과 핵심 도입부',
-      score: 96,
-    });
-
-    // Clip 2: Climax / Main Action (around 35% ~ 60% mark)
-    if (totalDuration > 30) {
-      const start2 = Math.floor(totalDuration * 0.35);
-      const dur2 = Math.min(50, Math.max(15, Math.floor(totalDuration - start2)));
-      clips.push({
-        startTime: start2,
-        endTime: start2 + dur2,
-        duration: dur2,
-        title: '🔥 핵심 클라이맥스 구간 (Core Climax)',
-        highlightSummary: '영상 중반부 가장 몰입도가 높고 흥미로운 핵심 내용 구간',
-        score: 93,
-      });
+    const signalArgs = [
+      '-hide_banner', '-nostats', '-i', videoPath,
+      '-vf', "fps=2,select='gt(scene,0.25)',showinfo",
+    ];
+    if (hasAudio) {
+      signalArgs.push('-af', 'silencedetect=noise=-35dB:d=0.4');
     }
+    signalArgs.push('-f', 'null', 'NUL');
 
-    // Clip 3: Conclusion & Final Twist (around 70% mark)
-    if (totalDuration > 60) {
-      const start3 = Math.floor(totalDuration * 0.70);
-      const dur3 = Math.min(45, Math.max(10, Math.floor(totalDuration - start3)));
-      clips.push({
-        startTime: start3,
-        endTime: start3 + dur3,
-        duration: dur3,
-        title: '💡 결론 및 반전 요약 (Punchline Wrap-up)',
-        highlightSummary: '최종 결론과 시청자 반응을 이끌어내는 핵심 반전 구간',
-        score: 91,
-      });
-    }
+    const { stderr: signalLog } = await runFfTool('ffmpeg', signalArgs);
+    const { silenceRanges, sceneChanges } = parseFfmpegSignals(signalLog, totalDuration);
+    const clips = createHighlightRecommendations(totalDuration, silenceRanges, sceneChanges, hasAudio);
 
     return {
       success: true,

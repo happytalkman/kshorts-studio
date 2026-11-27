@@ -123,7 +123,7 @@ export const LongToShortsModal: React.FC<LongToShortsModalProps> = ({
                   롱폼 영상 ➡️ 쇼츠 자동 컷 편집기 (Long-to-Shorts)
                 </h3>
                 <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 border border-purple-200">
-                  9:16 스마트 크롭
+                  9:16 중앙 크롭
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-medium">
@@ -219,7 +219,7 @@ export const LongToShortsModal: React.FC<LongToShortsModalProps> = ({
             <div className="space-y-3 pt-2 border-t border-slate-100">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold text-slate-800">
-                  AI 추천 하이라이트 구간 ({clips.length}개 발견, 원본 전체: {totalDuration ? formatSeconds(totalDuration) : ''})
+                  추천 하이라이트 구간 ({clips.length}개, 원본 전체: {totalDuration ? formatSeconds(totalDuration) : ''})
                 </span>
                 <span className="text-[10px] text-slate-400">클릭하여 추출할 클립을 선택하세요</span>
               </div>
@@ -244,7 +244,7 @@ export const LongToShortsModal: React.FC<LongToShortsModalProps> = ({
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-black text-slate-800">{clip.title}</span>
                           <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
-                            예상 몰입도 {clip.score}%
+                            활동도 점수 {clip.score}점
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-slate-600">
@@ -342,7 +342,7 @@ export const LongToShortsModal: React.FC<LongToShortsModalProps> = ({
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
           <span className="text-[11px] text-slate-400 font-medium">
-            가로 영상(16:9)의 핵심 피사체를 인식하여 9:16 풀스크린 쇼츠로 리사이징합니다.
+            중앙을 기준으로 가로 영상을 9:16 화면에 맞춰 자릅니다. 인물 추적 크롭은 지원하지 않습니다.
           </span>
 
           <div className="flex items-center gap-2.5">

@@ -54,15 +54,17 @@ async function build() {
 
   const mainTs = path.resolve('electron/main.ts');
   const preloadTs = path.resolve('electron/preload.ts');
+  const shortsAnalysisTs = path.resolve('electron/shorts-analysis.cts');
 
   const c1 = compileTsFile(mainTs, path.join(distDir, 'main.cjs'), editionChanged);
   const c2 = compileTsFile(mainTs, path.join(distDir, 'main.js'), editionChanged);
   const c3 = compileTsFile(preloadTs, path.join(distDir, 'preload.cjs'), editionChanged);
   const c4 = compileTsFile(preloadTs, path.join(distDir, 'preload.js'), editionChanged);
+  const c5 = compileTsFile(shortsAnalysisTs, path.join(distDir, 'shorts-analysis.cjs'), editionChanged);
 
   fs.writeFileSync(markerPath, BUILD_MARK, 'utf8');
   console.log(`[build-electron] edition = ${EDITION}, license server ${LICENSE_SERVER ? '설정됨' : '없음'}`);
-  if (c1 || c2 || c3 || c4) {
+  if (c1 || c2 || c3 || c4 || c5) {
     console.log('⚡ Electron main & preload built successfully (100% Cross-Platform Node Engine).');
   } else {
     console.log('⚡ Electron main & preload up-to-date (cached, 0ms).');

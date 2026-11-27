@@ -269,7 +269,7 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
               사용자 영상 분석 & 9:16 쇼츠 자동 제작
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-              보유하신 영상을 올리면 AI가 하이라이트 구간을 정밀 분석하고, <strong className="text-pink-300">기존 음성 제거(음소거)</strong> 및 감각적인 BGM/자막 타이틀과 함께 시선을 사로잡는 9:16 모바일 쇼츠로 즉시 변환합니다.
+              영상을 올리면 소리 활동과 장면 전환을 분석해 추천 구간을 찾고, <strong className="text-pink-300">기존 음성 제거(음소거)</strong> 및 BGM/타이틀을 적용해 9:16 쇼츠로 변환합니다.
             </p>
           </div>
 
@@ -367,7 +367,7 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <h2 className="text-base font-black text-slate-900 flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-xs font-black">2</span>
-              <span>영상 정밀 분석 및 하이라이트 구간</span>
+              <span>영상 신호 분석 및 추천 구간</span>
             </h2>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
@@ -391,13 +391,13 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
                 <Scissors className="w-3.5 h-3.5 text-indigo-600" />
-                <span>AI 추천 하이라이트 구간 선택</span>
+                <span>활동도 기반 추천 하이라이트 구간 선택</span>
               </label>
               <button
                 onClick={() => setIsCustomMode(!isCustomMode)}
                 className="text-xs font-bold text-indigo-600 hover:text-indigo-700 underline"
               >
-                {isCustomMode ? 'AI 추천 구간으로 변경' : '직접 시간 조절하기'}
+                {isCustomMode ? '활동도 추천 구간으로 변경' : '직접 시간 조절하기'}
               </button>
             </div>
 
@@ -424,7 +424,7 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
                         <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
                           {formatSeconds(clip.startTime)} ~ {formatSeconds(clip.endTime)} ({clip.duration}초)
                         </span>
-                        <span className="text-[10px] font-extrabold text-amber-600">★ {clip.score}점</span>
+                        <span className="text-[10px] font-extrabold text-amber-600">활동도 {clip.score}점</span>
                       </div>
                       <h4 className="text-xs font-black text-slate-900 truncate">{clip.title}</h4>
                       <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">

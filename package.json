@@ -13,6 +13,7 @@
     "build:electron": "node scripts/build-electron.js",
     "build:vite": "vite build",
     "build": "npm run build:vite && npm run build:electron",
+    "test:shorts-analysis": "node --import tsx --test electron/shorts-analysis.test.ts",
     "checksum": "node scripts/make-checksum.js",
     "pack:win": "node scripts/run-edition.js buyer npm run build && electron-builder --win --dir",
     "dist:win": "node scripts/run-edition.js buyer npm run build && electron-builder --win nsis && node scripts/make-checksum.js",

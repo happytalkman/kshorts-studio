@@ -63,7 +63,7 @@ Pick or type a topic and get a script, hook lines and thumbnail copy. One-click 
 <td width="50%" valign="top">
 
 ### 🎥 Video → Shorts
-Upload a landscape video and cut selected segments into 9:16 shorts. Keep or remove the original audio and add BGM and a title.
+Upload a video to rank up to three candidate clips using sound activity and scene changes, then export them as 9:16 shorts. Keep or remove the original audio and add BGM and a title.
 
 <img src="docs/screenshots/video-to-shorts.png" alt="Video to shorts screen">
 
@@ -148,6 +148,7 @@ npm start       # run
 | Command | Description |
 |---|---|
 | `npm run dev` | Run with the dev server (live UI reload) |
+| `npm run test:shorts-analysis` | Test signal parsing, clip ranking, and overlap removal |
 | `node scripts/test-features-runtime.js` | Feature tests (377 checks) |
 | `npx tsc --noEmit` | Type check |
 
