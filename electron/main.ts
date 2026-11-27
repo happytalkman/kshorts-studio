@@ -416,27 +416,9 @@ async function licenseRefresh(force = false): Promise<LicenseStatusView> {
   return licenseStatus();
 }
 
-/** 쇼츠 1편 제작 전 서버에서 100토큰 선차감. 반환: 요청 번호(환불용, 관리자는 ''). 실패 시 사유가 담긴 Error. */
+/** 인증 제거 모드: 라이선스 확인 및 토큰 차감 없이 바로 제작을 허용한다. */
 async function chargeShort(): Promise<string> {
-  if (!IS_BUYER_EDITION && licenseState.adminSession) return '';
-  const key = loadLicenseKey();
-  if (!key) throw new Error('라이선스 키를 먼저 입력해 주세요.');
-  const rid = crypto.randomBytes(16).toString('hex');
-  let resp: any;
-  try {
-    resp = await licenseCall('/v1/reserve', { key, request_id: rid });
-  } catch (e: any) {
-    if (e instanceof LicenseNetworkError) throw new Error('라이선스 서버에 연결할 수 없어 쇼츠를 제작할 수 없습니다. 인터넷 연결을 확인해 주세요.');
-    throw new Error(e?.message || '라이선스를 확인할 수 없습니다.');
-  }
-  if (resp.code === 'session_moved' || resp.code === 'invalid') {
-    licenseLogout(resp.msg || '');
-  } else {
-    rememberLicense(resp);
-  }
-  broadcastLicenseStatus();
-  if (!resp.ok) throw new Error(resp.msg || '라이선스를 확인할 수 없습니다.');
-  return rid;
+  return '';
 }
 
 /** 제작이 실패하면 선차감한 토큰을 돌려받는다. (1시간 이내, 하루 5회까지) */
@@ -3263,7 +3245,6 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
-  startLicenseBackground();
   // 음성 엔진(edge-tts)을 첫 렌더 전에 미리 설치/갱신해 둔다 (실패해도 렌더 시 다시 시도)
   setTimeout(() => { ensureEdgeTts().catch((e) => console.warn('[edge-tts] 사전 준비 실패:', e?.message || e)); }, 5000);
 

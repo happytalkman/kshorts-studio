@@ -7,13 +7,9 @@ import {
   FolderOpen,
   Share2,
   HelpCircle,
-  LogOut,
-  User,
   Film,
   Zap,
   Calendar,
-  Crown,
-  Coins,
 } from 'lucide-react';
 
 export type NavTab = 'dashboard' | 'create' | 'video-to-shorts' | 'autopilot' | 'ai-settings' | 'projects' | 'templates' | 'publish' | 'help';
@@ -21,15 +17,9 @@ export type NavTab = 'dashboard' | 'create' | 'video-to-shorts' | 'autopilot' | 
 interface SidebarProps {
   currentTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
-  userName: string;
   projectCount: number;
-  onLogout: () => void;
-  isAdmin?: boolean;
-  licenseKey?: string;
-  tokens?: number;
   onOpenUpdate?: () => void;
   onOpenCalendarModal?: () => void;
-  onOpenRechargeModal?: () => void;
   hasUpdate?: boolean;
   latestVersion?: string;
   currentVersion?: string;
@@ -38,15 +28,9 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   onSelectTab,
-  userName,
   projectCount,
-  onLogout,
-  isAdmin,
-  licenseKey,
-  tokens,
   onOpenUpdate,
   onOpenCalendarModal,
-  onOpenRechargeModal,
   hasUpdate,
   latestVersion,
   currentVersion,
@@ -84,76 +68,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* User Profile Mini Bar & Token Balance */}
-        <div className="p-3 mx-3 my-3 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
-                isAdmin
-                  ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300'
-                  : 'bg-blue-500/20 border border-blue-400/30 text-blue-400'
-              }`}>
-                {isAdmin ? <Crown className="w-4 h-4" /> : <User className="w-4 h-4" />}
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white truncate flex items-center gap-1">
-                  <span>{userName}</span>
-                  {isAdmin && (
-                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/30 text-amber-300 font-black">
-                      MASTER
-                    </span>
-                  )}
-                </p>
-                <div className="text-[10px] text-emerald-400 font-medium flex items-center gap-1 truncate">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                  <span className="truncate">
-                    {isAdmin ? '관리자 권한' : '일반 크리에이터'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Token Balance Badge */}
-          <div className="pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px]">
-            <span className="text-slate-400 flex items-center gap-1 font-medium">
-              <Coins className="w-3.5 h-3.5 text-amber-400" />
-              <span>보유 토큰</span>
-            </span>
-            {isAdmin ? (
-              <span className="font-black text-amber-300 bg-amber-500/20 px-2 py-0.5 rounded text-[10px] border border-amber-500/30 flex items-center gap-1 shadow-sm">
-                <Crown className="w-2.5 h-2.5" />
-                <span>무제한 (∞)</span>
-              </span>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <span
-                  className={`font-bold px-2 py-0.5 rounded text-[10px] border transition-all ${
-                    (tokens ?? 0) < 100
-                      ? 'text-rose-300 bg-rose-500/20 border-rose-500/40 animate-pulse font-extrabold'
-                      : 'text-blue-300 bg-blue-500/20 border-blue-500/30'
-                  }`}
-                  title={(tokens ?? 0) < 100 ? '포인트 부족: 쇼츠 제작 시 최소 100P 필요' : `${(tokens ?? 0).toLocaleString()} P 보유`}
-                >
-                  {(tokens ?? 0).toLocaleString()} P
-                  {(tokens ?? 0) < 100 && ' (부족)'}
-                </span>
-                {onOpenRechargeModal && (
-                  <button
-                    onClick={onOpenRechargeModal}
-                    className="px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[9px] font-bold transition-all flex items-center gap-0.5"
-                    title="토큰 추가 충전"
-                  >
-                    <span>+충전</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
         {/* Navigation Menu Links */}
-        <nav className="px-3 space-y-1.5 mt-1">
+        <nav className="px-3 space-y-1.5 mt-3">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentTab === item.id;
@@ -251,14 +167,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           );
         })()}
-
-        <button
-          onClick={onLogout}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-950/20 border border-transparent hover:border-rose-900/30 transition-all"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>사용자 전환 / 나가기</span>
-        </button>
       </div>
     </aside>
   );
