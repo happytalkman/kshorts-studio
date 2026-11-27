@@ -1,18 +1,9 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { Wifi, WifiOff } from 'lucide-react';
+import { Wifi, WifiOff, Search, Video, RefreshCw } from 'lucide-react';
 import { Sidebar, type NavTab } from './components/Sidebar';
 import { DashboardHome } from './components/DashboardHome';
-
-// Creation Section Core Components (Synchronous for fast tab switch)
-import { PromptSection } from './components/PromptSection';
-import { ScriptEditor } from './components/ScriptEditor';
-import { VoiceSelector, VOICES } from './components/VoiceSelector';
-import { FontSelector, FONTS } from './components/FontSelector';
-import { SubtitleStyleSelector, SUBTITLE_STYLES, TITLE_STYLES } from './components/SubtitleStyleSelector';
-import { TemplateSelector, TEMPLATES } from './components/TemplateSelector';
-import { BgmSelector } from './components/BgmSelector';
-import { RenderProgress } from './components/RenderProgress';
-import { PresetBar } from './components/PresetBar';
+import { CreateStudioView } from './components/CreateStudioView';
+import { QuickCommandModal } from './components/QuickCommandModal';
 import { UpdateNotificationToast } from './components/UpdateNotificationToast';
 
 // Lazy Loaded Subpages and Modals for Lightning Fast First Paint / TTI
@@ -22,7 +13,6 @@ const AutoPilotPage = lazy(() => import('./components/AutoPilotPage').then((m) =
 const ProjectManagementPage = lazy(() => import('./components/ProjectManagementPage').then((m) => ({ default: m.ProjectManagementPage })));
 const HelpGuidePage = lazy(() => import('./components/HelpGuidePage').then((m) => ({ default: m.HelpGuidePage })));
 const PresetsManagementPage = lazy(() => import('./components/PresetsManagementPage').then((m) => ({ default: m.PresetsManagementPage })));
-const ThumbnailABEditor = lazy(() => import('./components/ThumbnailABEditor').then((m) => ({ default: m.ThumbnailABEditor })));
 
 const VideoPlayerModal = lazy(() => import('./components/VideoPlayerModal').then((m) => ({ default: m.VideoPlayerModal })));
 const ProjectHistoryModal = lazy(() => import('./components/ProjectHistoryModal').then((m) => ({ default: m.ProjectHistoryModal })));
@@ -40,14 +30,31 @@ const PageLoadingFallback = () => (
   </div>
 );
 
-import { Sparkles, Video, RefreshCw } from 'lucide-react';
 import type { ShortsProject, AppSettings, ProjectStatus, UpdateCheckResult, SubtitleStyleId, TitleStyleId, SubtitleFontSize, ScriptScene, ShortsPreset } from './types';
 
 const DEFAULT_USER_NAME = '크리에이터';
 
 export default function App() {
-  // Navigation state
+  // Navigation & UI Chrome State
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('kshorts_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [isCommandModalOpen, setIsCommandModalOpen] = useState<boolean>(false);
+
+  const toggleSidebar = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('kshorts_sidebar_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
 
   // Generator State
   const [prompt, setPrompt] = useState('성공한 사람들의 하루 10분 아침 습관');
@@ -239,8 +246,34 @@ export default function App() {
     }
   };
 
-  const handleGenerateScript = async () => {
-    if (!prompt.trim()) return;
+  // Global keyboard shortcuts: Ctrl/Cmd+K (Quick Command), Alt+1..6 (Fast Tab Switch)
+  useEffect(() => {
+    const tabMap: Record<string, NavTab> = {
+      '1': 'dashboard',
+      '2': 'create',
+      '3': 'video-to-shorts',
+      '4': 'autopilot',
+      '5': 'projects',
+      '6': 'ai-settings',
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandModalOpen((prev) => !prev);
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && tabMap[e.key]) {
+        e.preventDefault();
+        setCurrentTab(tabMap[e.key]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleGenerateScript = async (topicOverride?: string) => {
+    const activePrompt = (typeof topicOverride === 'string' ? topicOverride : prompt).trim();
+    if (!activePrompt) return;
 
     if (!navigator.onLine) {
       setNetworkToast({
@@ -253,7 +286,7 @@ export default function App() {
     try {
       if (window.electronAPI) {
         const generated = await window.electronAPI.generateScript({
-          prompt,
+          prompt: activePrompt,
           durationSeconds: 55,
           geminiApiKey: settings.geminiApiKey,
           apiKey: settings.openaiApiKey,
@@ -264,7 +297,7 @@ export default function App() {
           try {
             const splitRes = await window.electronAPI.splitScriptScenes({
               script: generated,
-              title: prompt,
+              title: activePrompt,
             });
             if (splitRes && splitRes.length > 0) {
               setScenes(splitRes);
@@ -277,6 +310,16 @@ export default function App() {
       alert(`⚠️ 대본 생성 중 예외가 발생했습니다.\n${e?.message || e}`);
     } finally {
       setIsGeneratingScript(false);
+    }
+  };
+
+  const handleQuickStart = (topic: string, autoGenerateScript = false) => {
+    if (topic.trim()) {
+      setPrompt(topic.trim());
+    }
+    setCurrentTab('create');
+    if (autoGenerateScript && topic.trim()) {
+      void handleGenerateScript(topic.trim());
     }
   };
 
@@ -510,24 +553,26 @@ export default function App() {
         </div>
       )}
 
-      {/* 1. Left Dark Sidebar Navigation (stays dark as requested) */}
+      {/* 1. Left Dark Sidebar Navigation */}
       <Sidebar
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
         projectCount={projects.length}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={toggleSidebar}
         onOpenUpdate={() => setIsUpdateModalOpen(true)}
         onOpenCalendarModal={() => setIsCalendarModalOpen(true)}
         hasUpdate={updateInfo?.hasUpdate}
         latestVersion={updateInfo?.latestVersion}
-        currentVersion={updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.0')}
+        currentVersion={updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.16')}
       />
 
       {/* 2. Main Bright Studio Area */}
       <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden bg-[#f8fafc]">
         {/* Top Clean Navbar */}
-        <header className="h-16 px-8 border-b border-slate-200/90 bg-white flex items-center justify-between shrink-0 z-10 shadow-sm">
-          <div className="flex items-center gap-3">
-            <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
+        <header className="h-16 px-5 md:px-7 border-b border-slate-200/90 bg-white flex items-center justify-between gap-3 shrink-0 z-10 shadow-sm">
+          <div className="flex items-center gap-3 min-w-0">
+            <h2 className="text-base font-extrabold text-slate-900 tracking-tight truncate">
               {currentTab === 'dashboard' && '대시보드 개요'}
               {currentTab === 'create' && 'AI 쇼츠 자동 제작 스튜디오'}
               {currentTab === 'video-to-shorts' && '🎬 사용자 영상 분석 쇼츠 제작 스튜디오'}
@@ -538,48 +583,79 @@ export default function App() {
               {currentTab === 'publish' && '유튜브 자동 연동 및 발행'}
               {currentTab === 'help' && '도움말 및 가이드'}
             </h2>
+
+            {/* Global Mini Render Progress Indicator when browsing other tabs */}
+            {isRendering && currentTab !== 'create' && (
+              <button
+                type="button"
+                onClick={() => setCurrentTab('create')}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-extrabold transition-all shrink-0"
+                title="클릭하여 렌더링 진행 화면으로 이동"
+              >
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                <span>렌더링 중 {renderProgress}%</span>
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Quick Command Search Button (Ctrl+K) */}
             <button
+              type="button"
+              onClick={() => setIsCommandModalOpen(true)}
+              className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 border border-slate-200/90 text-xs font-semibold transition-all"
+              title="빠른 검색 및 이동 (Ctrl+K)"
+            >
+              <Search className="w-3.5 h-3.5 text-slate-400" />
+              <span className="hidden md:inline">빠른 이동...</span>
+              <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono font-bold text-slate-500">
+                Ctrl+K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setIsUpdateModalOpen(true);
                 setIsToastDismissed(true);
               }}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-sm relative ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-sm relative ${
                 updateInfo?.hasUpdate
                   ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/20 animate-pulse'
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300/80'
               }`}
               title={
                 updateInfo?.hasUpdate
-                  ? `새로운 업데이트 v${updateInfo.latestVersion || '1.4.0'}`
-                  : `현재 버전 v${updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.0')}`
+                  ? `새로운 업데이트 v${updateInfo.latestVersion || '1.4.16'}`
+                  : `현재 버전 v${updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.16')}`
               }
             >
               <RefreshCw className={`w-3.5 h-3.5 ${updateInfo?.hasUpdate ? 'text-white animate-spin' : 'text-blue-600'}`} />
-              <span>
+              <span className="hidden lg:inline">
                 {updateInfo?.hasUpdate
-                  ? `v${updateInfo.latestVersion || '1.4.0'} 업데이트`
-                  : `업데이트 (v${updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.0')})`}
+                  ? `v${updateInfo.latestVersion || '1.4.16'} 업데이트`
+                  : `v${updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.16')}`}
               </span>
               {updateInfo?.hasUpdate && (
                 <span className="w-2 h-2 rounded-full bg-rose-500 absolute -top-0.5 -right-0.5 ring-2 ring-white" />
               )}
             </button>
 
-            <button
-              onClick={() => setCurrentTab('create')}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-md shadow-blue-500/20 transition-all active:scale-95"
-            >
-              <Video className="w-3.5 h-3.5" />
-              <span>새 쇼츠 만들기</span>
-            </button>
+            {currentTab !== 'create' && (
+              <button
+                type="button"
+                onClick={() => setCurrentTab('create')}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-md shadow-blue-500/20 transition-all active:scale-95"
+              >
+                <Video className="w-3.5 h-3.5" />
+                <span>새 쇼츠 만들기</span>
+              </button>
+            )}
           </div>
         </header>
 
         {/* Dynamic Tab Body */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8 bg-[#f8fafc]">
+        <main className="flex-1 overflow-y-auto p-5 md:p-7 bg-[#f8fafc]">
           <Suspense fallback={<PageLoadingFallback />}>
             {/* Dashboard Tab */}
             {currentTab === 'dashboard' && (
@@ -588,6 +664,7 @@ export default function App() {
                 projects={projects}
                 settings={settings}
                 onNavigate={setCurrentTab}
+                onQuickStart={handleQuickStart}
                 onSelectProject={(p) => {
                   setCurrentProject(p);
                   setIsVideoModalOpen(true);
@@ -598,188 +675,70 @@ export default function App() {
               />
             )}
 
-            {/* Create Shorts Tab */}
+            {/* Create Shorts Tab (3-Step Studio + Sticky 9:16 Live Preview) */}
             {currentTab === 'create' && (
-              <div className="max-w-4xl mx-auto space-y-6 pb-20 animate-in fade-in duration-200">
-                {/* Render Progress Overlay / Card */}
-                <RenderProgress
-                  status={renderStatus}
-                  progressPercent={renderProgress}
-                  statusMessage={renderMessage}
-                  errorDetails={renderErrorDetails}
-                  onDismiss={handleDismissProgress}
-                />
-
-                {/* Step 0: One-Click Quick Presets Bar */}
-                <PresetBar
-                  currentVoiceId={voiceId}
-                  currentTemplateId={templateId}
-                  currentFontId={fontId}
-                  currentSubtitleStyleId={subtitleStyleId}
-                  currentSubtitleFontSize={subtitleFontSize}
-                  currentTitleStyleId={titleStyleId}
-                  currentBgmMood={bgmMood}
-                  currentBgmVolume={bgmVolume}
-                  enableBgm={enableBgm}
-                  enableHookIntro={enableHookIntro}
-                  enablePopupSubtitles={enablePopupSubtitles}
-                  onApplyPreset={handleApplyPreset}
-                />
-
-                {/* Step 1: Prompt Input */}
-                <PromptSection
-                  prompt={prompt}
-                  setPrompt={setPrompt}
-                  onGenerateScript={handleGenerateScript}
-                  isGeneratingScript={isGeneratingScript}
-                  loopMode={loopMode}
-                  setLoopMode={setLoopMode}
-                />
-
-                {/* Step 1-2: AI Thumbnail & 3s Hook A/B Test Optimizer */}
-                <ThumbnailABEditor
-                  topic={prompt}
-                  scenes={scenes}
-                  onChangeScenes={setScenes}
-                  onApplyTitleAndHook={(newTitle, newHookIntro, heroVisual) => {
-                    setPrompt(newTitle);
-                    // Trigger prompt-based script regeneration if user desires
-                  }}
-                />
-
-                {/* Step 2: Script Editor */}
-                <ScriptEditor
-                  script={script}
-                  setScript={setScript}
-                  title={prompt}
-                  onChangeTitle={setPrompt}
-                  scenes={scenes}
-                  onChangeScenes={setScenes}
-                  onChangeVoiceId={setVoiceId}
-                />
-
-                {/* Step 3: Korean Voice Selection */}
-                <VoiceSelector
-                  selectedVoiceId={voiceId}
-                  onSelectVoice={setVoiceId}
-                  voiceSpeed={voiceSpeed}
-                  onChangeVoiceSpeed={setVoiceSpeed}
-                />
-
-                {/* Step 3-2: Commercial-Free Korean Font Selection */}
-                <FontSelector selectedFontId={fontId} onSelectFont={setFontId} />
-
-                {/* Step 3-3: Modern Viral Subtitle & Title Style Selection */}
-                <SubtitleStyleSelector
-                  selectedSubtitleStyle={subtitleStyleId}
-                  onSelectSubtitleStyle={setSubtitleStyleId}
-                  selectedFontSize={subtitleFontSize}
-                  onSelectFontSize={setSubtitleFontSize}
-                  selectedTitleStyle={titleStyleId}
-                  onSelectTitleStyle={setTitleStyleId}
-                  enableEmojiStickers={enableEmojiStickers}
-                  onToggleEmojiStickers={setEnableEmojiStickers}
-                  selectedMotionType={subtitleMotionType}
-                  onSelectMotionType={setSubtitleMotionType}
-                  highlightKeywords={highlightKeywords}
-                  onToggleHighlightKeywords={setHighlightKeywords}
-                />
-
-                {/* Step 4: Video Template Selection */}
-                <TemplateSelector
-                  selectedTemplateId={templateId}
-                  onSelectTemplate={setTemplateId}
-                  onOpenSettings={() => setCurrentTab('ai-settings')}
-                  currentEngine={settings.imageEngine}
-                  enableStockVideo={enableStockVideo}
-                  onToggleStockVideo={setEnableStockVideo}
-                  hasPexelsKey={Boolean(settings.pexelsApiKey)}
-                  transitionType={transitionType}
-                  onChangeTransitionType={setTransitionType}
-                />
-
-                {/* Step 5: BGM & Smart Audio Ducking & Hook Retention */}
-                <BgmSelector
-                  selectedMood={bgmMood}
-                  onSelectMood={setBgmMood}
-                  bgmVolume={bgmVolume}
-                  onChangeVolume={setBgmVolume}
-                  enableBgm={enableBgm}
-                  onToggleBgm={setEnableBgm}
-                  enableHookIntro={enableHookIntro}
-                  onToggleHookIntro={setEnableHookIntro}
-                  enablePopupSubtitles={enablePopupSubtitles}
-                  onTogglePopupSubtitles={setEnablePopupSubtitles}
-                  enableSfx={enableSfx}
-                  onToggleSfx={setEnableSfx}
-                  sfxVolume={sfxVolume}
-                  onChangeSfxVolume={setSfxVolume}
-                  currentTopic={prompt}
-                  syncHighlightSfx={syncHighlightSfx}
-                  onToggleHighlightSfx={setSyncHighlightSfx}
-                />
-
-                {/* Floating Bottom Action Bar */}
-                <div className="sticky bottom-0 z-20 pt-2 pb-2">
-                  <div className="bg-white/95 border border-slate-200/90 rounded-2xl p-4 shadow-xl backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="text-xs text-slate-500 space-y-0.5 text-center sm:text-left">
-                      <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                        <span className="font-extrabold text-slate-800">
-                          {VOICES.find((v) => v.id === voiceId)?.name || '선희'}
-                        </span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-indigo-600 font-extrabold">
-                          {(() => {
-                            const matchedFont = FONTS.find(
-                              (f) =>
-                                f.id === fontId ||
-                                f.id.replace(/\s+/g, '').toLowerCase() === (fontId || 'Pretendard').replace(/\s+/g, '').toLowerCase()
-                            );
-                            return matchedFont?.name ? matchedFont.name.split('(')[0].trim() : (fontId || '프리탠다드');
-                          })()}
-                        </span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-pink-600 font-extrabold">
-                          자막: {SUBTITLE_STYLES.find((s) => s.id === subtitleStyleId)?.name?.split('&')[0]?.trim() || '미스터비스트'} ({subtitleFontSize === 'small' ? '보통' : subtitleFontSize === 'large' ? '아주크게' : subtitleFontSize === 'xlarge' ? '초대형' : '크게'})
-                        </span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-amber-600 font-extrabold">
-                          제목: {TITLE_STYLES.find((t) => t.id === titleStyleId)?.name?.split('(')[0]?.trim() || '노란 테이프'}
-                        </span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-slate-700 font-bold">
-                          {TEMPLATES.find((t) => t.id === templateId)?.name || '기본 모던'}
-                        </span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-blue-600 font-black">1080x1920 (9:16) FHD</span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 font-medium">
-                        버튼을 누르면 음성·이미지·자막 합성이 시작됩니다. (장면 수와 이미지 엔진에 따라 수 분 소요)
-                      </p>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-                      <button
-                        onClick={handleStartRender}
-                        disabled={isRendering || (!prompt.trim() && !script.trim())}
-                        className="flex items-center gap-2 px-6 py-3 rounded-xl font-extrabold text-xs shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-[0.98] shrink-0 w-full sm:w-auto justify-center bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white shadow-rose-500/25"
-                      >
-                        {isRendering ? (
-                          <>
-                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            <span>쇼츠 렌더링 중...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="w-4 h-4" />
-                            <span>원클릭 쇼츠 비디오 렌더링 시작</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <CreateStudioView
+                prompt={prompt}
+                setPrompt={setPrompt}
+                script={script}
+                setScript={setScript}
+                scenes={scenes}
+                setScenes={setScenes}
+                voiceId={voiceId}
+                setVoiceId={setVoiceId}
+                voiceSpeed={voiceSpeed}
+                setVoiceSpeed={setVoiceSpeed}
+                templateId={templateId}
+                setTemplateId={setTemplateId}
+                fontId={fontId}
+                setFontId={setFontId}
+                subtitleStyleId={subtitleStyleId}
+                setSubtitleStyleId={setSubtitleStyleId}
+                subtitleFontSize={subtitleFontSize}
+                setSubtitleFontSize={setSubtitleFontSize}
+                titleStyleId={titleStyleId}
+                setTitleStyleId={setTitleStyleId}
+                bgmMood={bgmMood}
+                setBgmMood={setBgmMood}
+                bgmVolume={bgmVolume}
+                setBgmVolume={setBgmVolume}
+                enableBgm={enableBgm}
+                setEnableBgm={setEnableBgm}
+                enableHookIntro={enableHookIntro}
+                setEnableHookIntro={setEnableHookIntro}
+                enablePopupSubtitles={enablePopupSubtitles}
+                setEnablePopupSubtitles={setEnablePopupSubtitles}
+                enableEmojiStickers={enableEmojiStickers}
+                setEnableEmojiStickers={setEnableEmojiStickers}
+                enableSfx={enableSfx}
+                setEnableSfx={setEnableSfx}
+                sfxVolume={sfxVolume}
+                setSfxVolume={setSfxVolume}
+                enableStockVideo={enableStockVideo}
+                setEnableStockVideo={setEnableStockVideo}
+                loopMode={loopMode}
+                setLoopMode={setLoopMode}
+                subtitleMotionType={subtitleMotionType}
+                setSubtitleMotionType={setSubtitleMotionType}
+                highlightKeywords={highlightKeywords}
+                setHighlightKeywords={setHighlightKeywords}
+                syncHighlightSfx={syncHighlightSfx}
+                setSyncHighlightSfx={setSyncHighlightSfx}
+                transitionType={transitionType}
+                setTransitionType={setTransitionType}
+                settings={settings}
+                isGeneratingScript={isGeneratingScript}
+                isRendering={isRendering}
+                renderStatus={renderStatus}
+                renderProgress={renderProgress}
+                renderMessage={renderMessage}
+                renderErrorDetails={renderErrorDetails}
+                onGenerateScript={() => handleGenerateScript()}
+                onStartRender={handleStartRender}
+                onDismissProgress={handleDismissProgress}
+                onApplyPreset={handleApplyPreset}
+                onNavigate={setCurrentTab}
+              />
             )}
 
             {/* Video-to-Shorts Analysis Studio Tab */}
@@ -947,6 +906,20 @@ export default function App() {
           />
         )}
       </Suspense>
+
+      {/* Quick Command Palette (Ctrl+K) */}
+      <QuickCommandModal
+        isOpen={isCommandModalOpen}
+        onClose={() => setIsCommandModalOpen(false)}
+        onNavigate={setCurrentTab}
+        onOpenBatchModal={() => setIsBatchModalOpen(true)}
+        onOpenLongToShortsModal={() => setIsLongToShortsModalOpen(true)}
+        onOpenCalendarModal={() => setIsCalendarModalOpen(true)}
+        onOpenUpdateModal={() => {
+          setIsUpdateModalOpen(true);
+          setIsToastDismissed(true);
+        }}
+      />
 
       {/* In-App Push Notification Toast when update is found */}
       {!isToastDismissed && (
