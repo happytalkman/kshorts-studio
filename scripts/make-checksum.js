@@ -1,5 +1,5 @@
 // 설치 파일(Setup-<버전>.exe)의 SHA-256 체크섬 파일(<파일명>.sha256)을 생성한다.
-// 자동 업데이트(perform-update)가 이 파일(또는 GitHub asset.digest)로 설치 파일 무결성을 검증한다.
+// GitHub 릴리스에 설치 파일과 함께 게시할 체크섬 파일을 생성한다.
 // 사용법: node scripts/make-checksum.js [--dir <release 폴더>] [--version <버전>]
 import fs from 'fs';
 import path from 'path';

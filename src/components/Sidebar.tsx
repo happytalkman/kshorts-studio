@@ -31,11 +31,7 @@ interface SidebarProps {
   projectCount: number;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
-  onOpenUpdate?: () => void;
   onOpenCalendarModal?: () => void;
-  hasUpdate?: boolean;
-  latestVersion?: string;
-  currentVersion?: string;
 }
 
 interface MenuItem {
@@ -52,11 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   projectCount,
   isCollapsed = false,
   onToggleCollapse,
-  onOpenUpdate,
   onOpenCalendarModal,
-  hasUpdate,
-  latestVersion,
-  currentVersion,
 }) => {
   const sections: { title: string; items: MenuItem[] }[] = [
     {
@@ -91,7 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  const displayVersion = currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.16');
+  const displayVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.16';
 
   return (
     <aside
@@ -252,48 +244,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {/* Update & Sync Button */}
-        {onOpenUpdate &&
-          (() => {
-            const isRealUpdate = Boolean(
-              hasUpdate &&
-                latestVersion &&
-                displayVersion &&
-                latestVersion.replace(/^v/, '').trim() !== displayVersion.replace(/^v/, '').trim()
-            );
-            return (
-              <button
-                type="button"
-                onClick={onOpenUpdate}
-                title={isRealUpdate ? `새 버전 업데이트 (v${latestVersion})` : `최신 버전 사용 중 (v${displayVersion})`}
-                className={`w-full flex items-center rounded-xl text-xs font-bold transition-all shadow-sm group ${
-                  isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
-                } ${
-                  isRealUpdate
-                    ? 'text-white bg-blue-600 hover:bg-blue-500 border border-blue-400/50 shadow-md shadow-blue-500/20 animate-pulse'
-                    : 'text-slate-400 hover:text-white bg-slate-800/40 hover:bg-slate-800 border border-slate-700/50 hover:border-slate-600'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Zap
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      isRealUpdate ? 'text-yellow-300' : 'text-slate-400 group-hover:text-blue-400'
-                    }`}
-                  />
-                  {!isCollapsed && <span>{isRealUpdate ? '새 버전 업데이트' : '최신 버전'}</span>}
-                </div>
-                {!isCollapsed && (
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                      isRealUpdate ? 'bg-yellow-400 text-slate-900' : 'bg-slate-700/60 text-slate-300'
-                    }`}
-                  >
-                    {isRealUpdate ? `v${latestVersion || 'NEW'}` : `v${displayVersion}`}
-                  </span>
-                )}
-              </button>
-            );
-          })()}
+        <div className={`text-[10px] text-slate-500 font-mono ${isCollapsed ? 'text-center' : 'px-1'}`}>
+          v{displayVersion}
+        </div>
       </div>
     </aside>
   );

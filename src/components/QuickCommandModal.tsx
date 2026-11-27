@@ -36,7 +36,6 @@ interface QuickCommandModalProps {
   onOpenBatchModal: () => void;
   onOpenLongToShortsModal: () => void;
   onOpenCalendarModal: () => void;
-  onOpenUpdateModal: () => void;
 }
 
 export const QuickCommandModal: React.FC<QuickCommandModalProps> = ({
@@ -46,7 +45,6 @@ export const QuickCommandModal: React.FC<QuickCommandModalProps> = ({
   onOpenBatchModal,
   onOpenLongToShortsModal,
   onOpenCalendarModal,
-  onOpenUpdateModal,
 }) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -168,17 +166,8 @@ export const QuickCommandModal: React.FC<QuickCommandModalProps> = ({
         icon: Calendar,
         action: onOpenCalendarModal,
       },
-      {
-        id: 'update',
-        label: '앱 업데이트 확인',
-        description: '최신 버전 확인 및 원클릭 업데이트 실행',
-        category: '빠른 실행',
-        keywords: ['update', 'version', '업데이트', '버전'],
-        icon: Sparkles,
-        action: onOpenUpdateModal,
-      },
     ],
-    [onNavigate, onOpenBatchModal, onOpenLongToShortsModal, onOpenCalendarModal, onOpenUpdateModal]
+    [onNavigate, onOpenBatchModal, onOpenLongToShortsModal, onOpenCalendarModal]
   );
 
   const filtered = useMemo(() => {

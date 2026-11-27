@@ -63,7 +63,7 @@ Pick or type a topic and get a script, hook lines and thumbnail copy. One-click 
 <td width="50%" valign="top">
 
 ### 🎥 Video → Shorts
-Upload a video to rank up to three candidate clips using sound activity and scene changes, then export them as 9:16 shorts. Keep or remove the original audio and add BGM and a title.
+Upload a video to rank up to three candidate clips using local sound/scene signals, then export them as 9:16 shorts. Optionally enable OpenAI Whisper transcription and GPT-4o-mini semantic ranking to find self-contained hooks, reveals and insights. This sends audio to OpenAI and may incur API charges; it is off by default and requires confirmation. Keep or remove the original audio and add BGM and a title.
 
 <img src="docs/screenshots/video-to-shorts.png" alt="Video to shorts screen">
 
@@ -110,7 +110,7 @@ All API keys are optional. Without keys the app uses a built-in rule-based scrip
 | 🖼 **Scene images and video** | Free image generation (FLUX), Gemini Imagen, DALL·E 3, Fal, Stability, or Pexels/Pixabay stock photos and clips. Korean script lines are turned into English visual keywords first. |
 | 💬 **Subtitles and titles** | libass (ASS) styles, word-level karaoke subtitles, keyword highlighting, pop-up animation, top title bar, 3-second hook intro. |
 | 🎵 **Music and SFX** | Royalty-free tracks synthesized by the project (`scripts/generate-bgm.js`, `scripts/generate-sfx.js`). Music is ducked automatically under speech (sidechain compression). |
-| ✂️ **Long-form → shorts** | Cut segments of a long video into 9:16 clips, keeping or removing the original audio and mixing BGM. |
+| ✂️ **Long-form → shorts** | Rank up to three clips using local sound and scene signals, with boundaries aligned to nearby silence. Optional, confirmed OpenAI Whisper + GPT-4o-mini analysis ranks transcript-based hooks, reveals and insights. Keep or remove the original audio and mix BGM. |
 | 📦 **Batch creation** | Create many topics at once from a spreadsheet or list, with a selectable number of parallel renders. |
 | 🗓 **Scheduling and auto-publish** | Time/interval scheduling, YouTube auto-upload and first comment, publishing calendar, Telegram notifications. |
 | 🌏 **Multilingual** | Translate titles and scripts into English, Japanese and Spanish for overseas channels. |
@@ -148,8 +148,8 @@ npm start       # run
 | Command | Description |
 |---|---|
 | `npm run dev` | Run with the dev server (live UI reload) |
-| `npm run test:shorts-analysis` | Test signal parsing, clip ranking, and overlap removal |
-| `node scripts/test-features-runtime.js` | Feature tests (377 checks) |
+| `npm run test:shorts-analysis` | Test signal parsing, silence alignment, semantic ranking, and overlap removal |
+| `node scripts/test-features-runtime.js` | Runtime feature checks |
 | `npx tsc --noEmit` | Type check |
 
 > 💡 Edge-TTS is installed into the user folder on first use. If the PC has no Python, an embedded Python is installed as well.
@@ -186,8 +186,8 @@ npm run dist:win   # writes the NSIS installer and a .sha256 file to release/
 
 - Projects and settings are stored under `kshorts-data` in the Electron `userData` folder.
 - API keys, tokens, secrets and the license key are encrypted with the OS key store (Windows DPAPI via Electron `safeStorage`).
+- Optional semantic clip analysis sends audio to OpenAI for transcription and transcript text for ranking only after opt-in and confirmation; OpenAI API charges may apply. Local signal analysis remains the default.
 - Packaged builds run with `webSecurity` and `sandbox` enabled.
-- Update installers are accepted only from allowed hosts and only when the SHA-256 matches.
 - External tools (ffmpeg, ffprobe) are run with argument arrays, never through a shell.
 
 ---
@@ -196,7 +196,7 @@ npm run dist:win   # writes the NSIS installer and a .sha256 file to release/
 
 ```
 kshorts-app/
-├─ electron/          main process (render pipeline, TTS, image engines, license, updates)
+├─ electron/          main process (render pipeline, TTS, image engines, license)
 │  ├─ main.ts
 │  └─ preload.ts
 ├─ src/               renderer (React + TypeScript + TailwindCSS)

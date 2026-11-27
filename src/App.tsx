@@ -1,10 +1,9 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { Wifi, WifiOff, Search, Video, RefreshCw } from 'lucide-react';
+import { Wifi, WifiOff, Search, Video } from 'lucide-react';
 import { Sidebar, type NavTab } from './components/Sidebar';
 import { DashboardHome } from './components/DashboardHome';
 import { CreateStudioView } from './components/CreateStudioView';
 import { QuickCommandModal } from './components/QuickCommandModal';
-import { UpdateNotificationToast } from './components/UpdateNotificationToast';
 
 // Lazy Loaded Subpages and Modals for Lightning Fast First Paint / TTI
 const AISettingsPage = lazy(() => import('./components/AISettingsPage').then((m) => ({ default: m.AISettingsPage })));
@@ -17,7 +16,6 @@ const PresetsManagementPage = lazy(() => import('./components/PresetsManagementP
 const VideoPlayerModal = lazy(() => import('./components/VideoPlayerModal').then((m) => ({ default: m.VideoPlayerModal })));
 const ProjectHistoryModal = lazy(() => import('./components/ProjectHistoryModal').then((m) => ({ default: m.ProjectHistoryModal })));
 const SettingsModal = lazy(() => import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })));
-const UpdateModal = lazy(() => import('./components/UpdateModal').then((m) => ({ default: m.UpdateModal })));
 const BatchGeneratorModal = lazy(() => import('./components/BatchGeneratorModal').then((m) => ({ default: m.BatchGeneratorModal })));
 const LongToShortsModal = lazy(() => import('./components/LongToShortsModal').then((m) => ({ default: m.LongToShortsModal })));
 const VideoToShortsPage = lazy(() => import('./components/VideoToShortsPage').then((m) => ({ default: m.VideoToShortsPage })));
@@ -30,7 +28,7 @@ const PageLoadingFallback = () => (
   </div>
 );
 
-import type { ShortsProject, AppSettings, ProjectStatus, UpdateCheckResult, SubtitleStyleId, TitleStyleId, SubtitleFontSize, ScriptScene, ShortsPreset } from './types';
+import type { ShortsProject, AppSettings, ProjectStatus, SubtitleStyleId, TitleStyleId, SubtitleFontSize, ScriptScene, ShortsPreset } from './types';
 
 const DEFAULT_USER_NAME = '크리에이터';
 
@@ -91,14 +89,6 @@ export default function App() {
   const [renderMessage, setRenderMessage] = useState('');
   const [renderErrorDetails, setRenderErrorDetails] = useState<string | undefined>(undefined);
 
-  // App Update State
-  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [updateStatus, setUpdateStatus] = useState('');
-  const [updateResult, setUpdateResult] = useState<{ success: boolean; message?: string; error?: string } | null>(null);
-  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
-  const [isToastDismissed, setIsToastDismissed] = useState(false);
-
   const [projects, setProjects] = useState<ShortsProject[]>([]);
   const [settings, setSettings] = useState<AppSettings>({
     defaultVoiceId: 'ko-KR-SunHiNeural',
@@ -155,7 +145,7 @@ export default function App() {
     };
   }, []);
 
-  // Load initial projects & settings from Electron + Check Updates
+  // Load initial projects & settings from Electron
   useEffect(() => {
     if (window.electronAPI) {
       window.electronAPI.getProjects().then(setProjects).catch(console.error);
@@ -172,33 +162,6 @@ export default function App() {
         })
         .catch(console.error);
 
-      // Check for available updates on launch
-      window.electronAPI
-        .checkUpdate()
-        .then((res) => {
-          if (res) {
-            setUpdateInfo(res);
-          }
-        })
-        .catch(console.error);
-
-      // 새 버전 확인: 3분마다 + 창을 다시 볼 때(1분 이상 지났으면) → 배포하면 곧바로 알림
-      let lastUpdateCheck = Date.now();
-      const runUpdateCheck = () => {
-        lastUpdateCheck = Date.now();
-        window.electronAPI
-          ?.checkUpdate()
-          .then((res) => {
-            if (res) {
-              setUpdateInfo(res);
-            }
-          })
-          .catch(() => {});
-      };
-      const updateInterval = setInterval(runUpdateCheck, 3 * 60 * 1000);
-      const onFocusCheck = () => { if (Date.now() - lastUpdateCheck > 60 * 1000) runUpdateCheck(); };
-      window.addEventListener('focus', onFocusCheck);
-
       // Listen for render progress
       const cleanupRender = window.electronAPI.onRenderProgress((data) => {
         setRenderStatus(data.status as ProjectStatus);
@@ -209,42 +172,11 @@ export default function App() {
         }
       });
 
-      // Listen for live update status
-      const cleanupUpdate = window.electronAPI.onUpdateStatus?.((data) => {
-        setUpdateStatus(data.message);
-      });
-
       return () => {
-        clearInterval(updateInterval);
-        window.removeEventListener('focus', onFocusCheck);
         cleanupRender?.();
-        cleanupUpdate?.();
       };
     }
   }, []);
-
-  const handleStartUpdate = async () => {
-    setIsUpdating(true);
-    setUpdateStatus('업데이트 준비 중...');
-    setUpdateResult(null);
-
-    try {
-      if (window.electronAPI?.performUpdate) {
-        const res = await window.electronAPI.performUpdate({
-          downloadUrl: updateInfo?.downloadUrl,
-          sha256: updateInfo?.sha256,
-          latestVersion: updateInfo?.latestVersion,
-        });
-        setUpdateResult(res);
-      } else {
-        setUpdateResult({ success: true, message: '업데이트 및 화면 새로고침이 실행되었습니다.' });
-      }
-    } catch (err: any) {
-      setUpdateResult({ success: false, error: err?.message || String(err) });
-    } finally {
-      setIsUpdating(false);
-    }
-  };
 
   // Global keyboard shortcuts: Ctrl/Cmd+K (Quick Command), Alt+1..6 (Fast Tab Switch)
   useEffect(() => {
@@ -560,11 +492,7 @@ export default function App() {
         projectCount={projects.length}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={toggleSidebar}
-        onOpenUpdate={() => setIsUpdateModalOpen(true)}
         onOpenCalendarModal={() => setIsCalendarModalOpen(true)}
-        hasUpdate={updateInfo?.hasUpdate}
-        latestVersion={updateInfo?.latestVersion}
-        currentVersion={updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.16')}
       />
 
       {/* 2. Main Bright Studio Area */}
@@ -611,34 +539,6 @@ export default function App() {
               <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono font-bold text-slate-500">
                 Ctrl+K
               </kbd>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsUpdateModalOpen(true);
-                setIsToastDismissed(true);
-              }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 shadow-sm relative ${
-                updateInfo?.hasUpdate
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/20 animate-pulse'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300/80'
-              }`}
-              title={
-                updateInfo?.hasUpdate
-                  ? `새로운 업데이트 v${updateInfo.latestVersion || '1.4.16'}`
-                  : `현재 버전 v${updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.16')}`
-              }
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${updateInfo?.hasUpdate ? 'text-white animate-spin' : 'text-blue-600'}`} />
-              <span className="hidden lg:inline">
-                {updateInfo?.hasUpdate
-                  ? `v${updateInfo.latestVersion || '1.4.16'} 업데이트`
-                  : `v${updateInfo?.currentVersion || (typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.16')}`}
-              </span>
-              {updateInfo?.hasUpdate && (
-                <span className="w-2 h-2 rounded-full bg-rose-500 absolute -top-0.5 -right-0.5 ring-2 ring-white" />
-              )}
             </button>
 
             {currentTab !== 'create' && (
@@ -744,6 +644,7 @@ export default function App() {
             {/* Video-to-Shorts Analysis Studio Tab */}
             {currentTab === 'video-to-shorts' && (
               <VideoToShortsPage
+                hasOpenAiKey={Boolean(settings.openaiApiKey?.trim())}
                 onNavigate={setCurrentTab}
                 onProjectCreated={() => {
                   window.electronAPI.getProjects().then(setProjects).catch(console.error);
@@ -853,19 +754,6 @@ export default function App() {
           />
         )}
 
-        {/* Update Modal */}
-        {isUpdateModalOpen && (
-          <UpdateModal
-            isOpen={isUpdateModalOpen}
-            onClose={() => setIsUpdateModalOpen(false)}
-            isUpdating={isUpdating}
-            updateStatus={updateStatus}
-            updateResult={updateResult}
-            updateInfo={updateInfo}
-            onStartUpdate={handleStartUpdate}
-          />
-        )}
-
         {/* Excel/CSV Batch Bulk Generator Modal */}
         {isBatchModalOpen && (
           <BatchGeneratorModal
@@ -915,23 +803,8 @@ export default function App() {
         onOpenBatchModal={() => setIsBatchModalOpen(true)}
         onOpenLongToShortsModal={() => setIsLongToShortsModalOpen(true)}
         onOpenCalendarModal={() => setIsCalendarModalOpen(true)}
-        onOpenUpdateModal={() => {
-          setIsUpdateModalOpen(true);
-          setIsToastDismissed(true);
-        }}
       />
 
-      {/* In-App Push Notification Toast when update is found */}
-      {!isToastDismissed && (
-        <UpdateNotificationToast
-          updateInfo={updateInfo}
-          onOpenUpdate={() => {
-            setIsUpdateModalOpen(true);
-            setIsToastDismissed(true);
-          }}
-          onDismiss={() => setIsToastDismissed(true)}
-        />
-      )}
     </div>
   );
 }

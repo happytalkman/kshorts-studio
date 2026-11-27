@@ -1,6 +1,5 @@
-// 새 버전을 공개 업데이트 저장소(lsszz2100/kshorts-releases)에 올린다.
-// 구매자 프로그램은 3분마다(그리고 창을 다시 볼 때) update.json 을 확인해 새 버전 알림 → 설치 파일을 받아
-// SHA-256 을 확인한 뒤 설치한다. 소스 코드는 올리지 않는다(소스는 비공개 저장소).
+// Windows 설치 파일을 공개 릴리스 저장소(lsszz2100/kshorts-releases)에 게시한다.
+// 소스 코드는 올리지 않는다(소스는 비공개 저장소).
 // 사용법: npm run release   (= dist:win 빌드 후 이 스크립트)
 //         node scripts/publish-release.js [--notes "변경 내용"]
 import fs from 'fs';
@@ -38,23 +37,11 @@ if (!fs.existsSync(exePath)) {
 const sha = crypto.createHash('sha256').update(fs.readFileSync(exePath)).digest('hex');
 const shaPath = `${exePath}.sha256`;
 fs.writeFileSync(shaPath, `${sha}  ${exeName}\n`, 'utf8');
-// GitHub 는 올린 파일 이름의 공백을 '.' 으로 바꾼다
-const assetName = exeName.replace(/ /g, '.');
-const manifest = {
-  version,
-  notes,
-  url: `https://github.com/${REPO}/releases/download/v${version}/${encodeURIComponent(assetName)}`,
-  sha256: sha,
-  published: new Date().toISOString(),
-};
-const manifestPath = path.join(outDir, 'update.json');
-fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
 const notesPath = path.join(outDir, `notes-${version}.md`);
 fs.writeFileSync(notesPath, notes, 'utf8');
 
 const g = gh();
 console.log(`[배포] v${version} → ${REPO}`);
-execFileSync(g, ['release', 'create', `v${version}`, exePath, shaPath, manifestPath, '--repo', REPO,
+execFileSync(g, ['release', 'create', `v${version}`, exePath, shaPath, '--repo', REPO,
   '--title', `K-Shorts Studio v${version}`, '--notes-file', notesPath, '--latest'], { stdio: 'inherit' });
 console.log(`배포 완료: https://github.com/${REPO}/releases/tag/v${version}`);
-console.log('설치된 프로그램은 3분 안에(또는 창을 다시 볼 때) 업데이트 알림을 표시합니다.');

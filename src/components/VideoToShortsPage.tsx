@@ -20,11 +20,13 @@ import type { LongToShortsClip, VideoAnalysisResult, VideoToShortsParams } from 
 import type { NavTab } from './Sidebar';
 
 interface VideoToShortsPageProps {
+  hasOpenAiKey?: boolean;
   onNavigate?: (tab: NavTab) => void;
   onProjectCreated?: () => void;
 }
 
 export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
+  hasOpenAiKey = false,
   onNavigate,
   onProjectCreated,
 }) => {
@@ -33,6 +35,7 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<VideoAnalysisResult | null>(null);
+  const [useSemanticAnalysis, setUseSemanticAnalysis] = useState(false);
 
   // 2. Clip Selection State
   const [selectedClipIndex, setSelectedClipIndex] = useState<number>(0);
@@ -110,6 +113,16 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
       setRenderError('분석할 동영상 파일의 경로를 입력하거나 선택해주세요.');
       return;
     }
+    if (useSemanticAnalysis && !hasOpenAiKey) {
+      setRenderError('AI 의미 분석을 사용하려면 AI 설정에서 OpenAI API 키를 저장해주세요.');
+      return;
+    }
+    if (
+      useSemanticAnalysis &&
+      !window.confirm('원본 영상에서 추출한 오디오와 전사문을 OpenAI로 전송해 의미 기반 하이라이트를 분석합니다. OpenAI API 사용료가 발생할 수 있습니다. 계속할까요?')
+    ) {
+      return;
+    }
 
     setRenderError(null);
     setIsAnalyzing(true);
@@ -117,8 +130,14 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
     setRenderResult(null);
 
     try {
+      if (useSemanticAnalysis && !window.electronAPI?.analyzeVideoForShorts) {
+        throw new Error('현재 앱 버전에서는 AI 의미 분석을 사용할 수 없습니다.');
+      }
       const res = window.electronAPI?.analyzeVideoForShorts
-        ? await window.electronAPI.analyzeVideoForShorts({ videoPath: targetPath.trim() })
+        ? await window.electronAPI.analyzeVideoForShorts({
+            videoPath: targetPath.trim(),
+            semanticAnalysis: useSemanticAnalysis,
+          })
         : await window.electronAPI.analyzeLongVideo({ videoPath: targetPath.trim() });
 
       if (res.success && res.clips) {
@@ -269,7 +288,7 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
               사용자 영상 분석 & 9:16 쇼츠 자동 제작
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-              영상을 올리면 소리 활동과 장면 전환을 분석해 추천 구간을 찾고, <strong className="text-pink-300">기존 음성 제거(음소거)</strong> 및 BGM/타이틀을 적용해 9:16 쇼츠로 변환합니다.
+              영상을 올리면 소리 활동과 장면 전환을 분석해 추천 구간을 찾고, 가까운 무음 구간에 맞춰 경계를 보정합니다. <strong className="text-pink-300">기존 음성 제거(음소거)</strong>와 BGM/타이틀을 적용해 9:16 쇼츠로 변환합니다.
             </p>
           </div>
 
@@ -281,6 +300,35 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
               <Upload className="w-4 h-4" />
               <span>내 PC 영상 올리기</span>
             </button>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
+            <input
+              type="checkbox"
+              id="semantic-highlight-analysis"
+              checked={useSemanticAnalysis}
+              disabled={!hasOpenAiKey || isAnalyzing}
+              onChange={(event) => setUseSemanticAnalysis(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-indigo-600 disabled:opacity-50"
+            />
+            <div className="min-w-0 flex-1">
+              <label htmlFor="semantic-highlight-analysis" className="text-xs font-extrabold text-slate-800">
+                AI 의미 기반 하이라이트 분석 (OpenAI)
+              </label>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                Whisper가 오디오를 전사하고 AI가 훅·반전·핵심 정보가 담긴 구간을 골라 이유와 점수를 제시합니다.
+                선택 시 오디오와 전사문을 OpenAI로 전송하며 API 사용료가 발생할 수 있습니다. 기본 분석은 계속 기기 내 FFmpeg만 사용합니다.
+              </p>
+            </div>
+            {!hasOpenAiKey && (
+              <button
+                type="button"
+                onClick={() => onNavigate?.('ai-settings')}
+                className="shrink-0 text-[10px] font-bold text-indigo-700 underline"
+              >
+                API 키 설정
+              </button>
+            )}
           </div>
         </div>
 
@@ -367,7 +415,7 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <h2 className="text-base font-black text-slate-900 flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-xs font-black">2</span>
-              <span>영상 신호 분석 및 추천 구간</span>
+              <span>{analysis.analysisMode === 'semantic' ? 'AI 의미 분석 하이라이트' : '영상 신호 분석 및 추천 구간'}</span>
             </h2>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
@@ -391,13 +439,13 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
                 <Scissors className="w-3.5 h-3.5 text-indigo-600" />
-                <span>활동도 기반 추천 하이라이트 구간 선택</span>
+                <span>{analysis.analysisMode === 'semantic' ? 'AI 콘텐츠 점수 기반 하이라이트' : '활동도 기반 추천 하이라이트 구간 선택'}</span>
               </label>
               <button
                 onClick={() => setIsCustomMode(!isCustomMode)}
                 className="text-xs font-bold text-indigo-600 hover:text-indigo-700 underline"
               >
-                {isCustomMode ? '활동도 추천 구간으로 변경' : '직접 시간 조절하기'}
+                {isCustomMode ? '추천 구간으로 변경' : '직접 시간 조절하기'}
               </button>
             </div>
 
@@ -424,7 +472,9 @@ export const VideoToShortsPage: React.FC<VideoToShortsPageProps> = ({
                         <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
                           {formatSeconds(clip.startTime)} ~ {formatSeconds(clip.endTime)} ({clip.duration}초)
                         </span>
-                        <span className="text-[10px] font-extrabold text-amber-600">활동도 {clip.score}점</span>
+                        <span className="text-[10px] font-extrabold text-amber-600">
+                          {analysis.analysisMode === 'semantic' ? 'AI 콘텐츠' : '활동도'} {clip.score}점
+                        </span>
                       </div>
                       <h4 className="text-xs font-black text-slate-900 truncate">{clip.title}</h4>
                       <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">

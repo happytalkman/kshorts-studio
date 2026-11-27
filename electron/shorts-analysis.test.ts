@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHighlightRecommendations, parseFfmpegSignals } from './shorts-analysis.cjs';
+import {
+  createHighlightRecommendations,
+  normalizeSemanticHighlights,
+  parseFfmpegSignals,
+  snapClipToSilence,
+} from './shorts-analysis.cjs';
 
 test('parses scene timestamps and closed or trailing silence ranges', () => {
   const signals = parseFfmpegSignals(
@@ -13,6 +18,51 @@ test('parses scene timestamps and closed or trailing silence ranges', () => {
     { start: 2, end: 3.2 },
     { start: 5, end: 8 },
   ]);
+});
+
+test('snaps clip boundaries to nearby silence while preserving at least 80% of its duration', () => {
+  assert.deepEqual(
+    snapClipToSilence(22, 67, [{ start: 20, end: 24 }, { start: 65, end: 68 }]),
+    { start: 24, end: 65 },
+  );
+  assert.deepEqual(
+    snapClipToSilence(0, 10, [{ start: 0.2, end: 0.8 }, { start: 9.2, end: 9.8 }]),
+    { start: 0.8, end: 9.2 },
+  );
+  assert.deepEqual(
+    snapClipToSilence(0, 10, [{ start: 10.8, end: 12 }], 20),
+    { start: 0, end: 10.8 },
+  );
+});
+
+test('marks recommendations whose boundaries were aligned to nearby silence', () => {
+  const clips = createHighlightRecommendations(
+    180,
+    [{ start: 20, end: 24 }],
+    [35, 40, 45],
+    true,
+  );
+
+  assert.equal(clips[0].startTime, 24);
+  assert.match(clips[0].highlightSummary, /무음 구간에 맞춰 경계 조정/);
+});
+
+test('validates semantic highlights, clamps scores, and removes overlapping duplicates', () => {
+  const clips = normalizeSemanticHighlights(
+    [
+      { startTime: 0, endTime: 30, title: 'Strong hook', reason: 'Clear reveal', score: 110 },
+      { startTime: 5, endTime: 28, title: 'Duplicate', reason: 'Same moment', score: 90 },
+      { startTime: 50, endTime: 70, title: 'Useful tip', reason: 'Practical takeaway', score: 80 },
+      { startTime: -1, endTime: 20, title: 'Invalid start', reason: 'Out of bounds', score: 95 },
+      { startTime: 80, endTime: 90, title: 'Missing reason', score: 70 },
+    ],
+    100,
+  );
+
+  assert.equal(clips.length, 2);
+  assert.equal(clips[0].score, 100);
+  assert.equal(clips[0].title, 'Strong hook');
+  assert.equal(clips[1].startTime, 50);
 });
 
 test('ranks high-activity windows and removes overlapping recommendations', () => {

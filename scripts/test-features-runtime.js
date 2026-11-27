@@ -543,7 +543,7 @@ const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'packa
 assert(packageJson.version.startsWith('1.4.'), 'package.json 버전 1.4.x 업데이트 반영 확인');
 
 const electronMainSource = fs.readFileSync(path.join(__dirname, '..', 'electron', 'main.ts'), 'utf8');
-assert(electronMainSource.includes('hasActualUpdate'), 'electron/main.ts에 신규 빌드/버전 자동 감지 업데이트 로직 확인');
+assert(!electronMainSource.includes('hasActualUpdate'), 'electron/main.ts에서 신규 빌드/버전 자동 업데이트 감지 로직 제거 확인');
 assert(electronMainSource.includes('stop-autopilot'), 'electron/main.ts에 stop-autopilot 즉각 강제 중단 IPC 채널 탑재 확인');
 assert(electronMainSource.includes('isAutoPilotCancelled = true'), 'electron/main.ts에 예약 끄기 시 진행 작업 즉각 중단 플래그 확인');
 
@@ -699,77 +699,23 @@ assert(dashboardSource.includes('영상 분석 쇼츠') && dashboardSource.inclu
 assert(appSource.includes('video-to-shorts') && appSource.includes('<VideoToShortsPage'), 'App.tsx에 video-to-shorts 라우팅 및 VideoToShortsPage 렌더링 연동 확인');
 
 // ----------------------------------------------------
-// 테스트 32: 업데이트 설치 파일 출처/무결성(SHA-256) 검증 — main.ts의 실제 헬퍼 코드를 추출해 실행
+// 테스트 32: 앱 내 자동 업데이트 기능이 제거되었는지 확인
 // ----------------------------------------------------
-console.log('\n--- [테스트 32] 업데이트 설치 파일 출처 제한 & SHA-256 무결성 검증 (실제 함수 실행) ---');
+console.log('\n--- [테스트 32] 앱 내 자동 업데이트 기능 제거 확인 ---');
 {
-  const nodeCrypto = require('crypto');
-  const nodeFs = require('fs');
-  const nodeOs = require('os');
-  const tsLib = require('typescript');
-  const startIdx = mainTsSource.indexOf('// ---- 업데이트 설치 파일 무결성/출처 검증 헬퍼 ----');
-  const endIdx = mainTsSource.indexOf('function downloadFileWithProgress(');
-  assert(startIdx > 0 && endIdx > startIdx, 'main.ts에서 업데이트 검증 헬퍼 블록 추출 성공');
-  const block = mainTsSource.slice(startIdx, endIdx);
-  const js = tsLib.transpileModule(block + '\nmodule.exports = { isTrustedUpdateUrl, pickInstallerAsset, parseSha256, sha256FromDigest, sha256OfFile };', {
-    compilerOptions: { module: tsLib.ModuleKind.CommonJS, target: tsLib.ScriptTarget.ES2020 },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function('module', 'exports', 'require', 'fs', 'crypto', 'fetch', 'AbortController', js)(mod, mod.exports, require, nodeFs, nodeCrypto, undefined, AbortController);
-  const H = mod.exports;
-
-  // URL 허용 목록
-  assert(H.isTrustedUpdateUrl('https://github.com/o/r/releases/download/v1.4.8/a.exe') === true, 'github.com https 주소 허용');
-  assert(H.isTrustedUpdateUrl('https://objects.githubusercontent.com/x') === true, 'objects.githubusercontent.com 허용(릴리즈 리다이렉트 대상)');
-  assert(H.isTrustedUpdateUrl('http://github.com/o/r/a.exe') === false, 'http(비암호화) 주소 거부');
-  assert(H.isTrustedUpdateUrl('https://evilgithub.com/a.exe') === false, '유사 도메인(evilgithub.com) 거부');
-  assert(H.isTrustedUpdateUrl('https://github.com.evil.io/a.exe') === false, '서브도메인 위장(github.com.evil.io) 거부');
-  assert(H.isTrustedUpdateUrl('file:///C:/a.exe') === false && H.isTrustedUpdateUrl('') === false && H.isTrustedUpdateUrl('not a url') === false, 'file:/빈 문자열/비정상 URL 거부');
-
-  // 설치 파일 선택 (Portable .exe와 혼동 금지)
-  const assets = [
-    { name: 'K-Shorts.Studio-Portable-1.4.8.exe', browser_download_url: 'https://github.com/p' },
-    { name: 'K-Shorts.Studio-Setup-1.4.8.exe.blockmap', browser_download_url: 'https://github.com/b' },
-    { name: 'K-Shorts.Studio-Setup-1.4.8.exe', browser_download_url: 'https://github.com/s' },
-  ];
-  assert(H.pickInstallerAsset(assets, '1.4.8')?.browser_download_url === 'https://github.com/s', 'Portable/blockmap이 앞에 있어도 Setup-1.4.8.exe를 정확히 선택');
-  assert(H.pickInstallerAsset([{ name: 'K-Shorts Studio-Setup-1.4.8.exe', browser_download_url: 'https://github.com/s2' }], 'v1.4.8')?.browser_download_url === 'https://github.com/s2', '공백 포함 원본 파일명과 v 접두 버전도 매칭');
-  assert(H.pickInstallerAsset(assets, '1.4.9') === null, '버전이 다른 설치 파일은 선택하지 않음');
-  assert(H.pickInstallerAsset(assets, '1.4') === null && H.pickInstallerAsset(undefined, '1.4.8') === null && H.pickInstallerAsset([], '') === null, '부분 버전/undefined/빈 입력은 null');
-  assert(H.pickInstallerAsset([{ name: 'K-Shorts.Studio-Setup-1x4x8.exe', browser_download_url: 'https://github.com/x' }], '1.4.8') === null, '버전의 점(.)이 정규식 와일드카드로 오작동하지 않음');
-
-  // 체크섬 파싱
-  const hex = 'a'.repeat(64);
-  assert(H.parseSha256(hex) === hex, '해시만 있는 .sha256 파일 파싱');
-  assert(H.parseSha256(`${hex}  K-Shorts.Studio-Setup-1.4.8.exe\n`, 'K-Shorts Studio-Setup-1.4.8.exe') === hex, 'SHA256SUMS 형식(공백/점 정규화) 파싱');
-  assert(H.parseSha256(`${'b'.repeat(64)}  other.exe\n${hex} *K-Shorts.Studio-Setup-1.4.8.exe`, 'K-Shorts.Studio-Setup-1.4.8.exe') === hex, '여러 줄 중 해당 파일 줄만 선택(바이너리 * 표기 포함)');
-  assert(H.parseSha256(`${'b'.repeat(64)}  other.exe`, 'K-Shorts.Studio-Setup-1.4.8.exe') === '', '다른 파일의 해시만 있으면 빈 값');
-  assert(H.parseSha256('zzzz') === '' && H.parseSha256('') === '' && H.parseSha256('a'.repeat(63)) === '', '비정상/63자리/빈 문자열은 빈 값');
-  assert(H.sha256FromDigest(`sha256:${hex.toUpperCase()}`) === hex && H.sha256FromDigest('md5:abc') === '' && H.sha256FromDigest(undefined) === '', 'GitHub asset.digest 파싱(대소문자/타 알고리즘/undefined)');
-
-  // 실제 파일 해시 계산 및 변조 감지
-  const tmpFile = nodeOs.tmpdir() + '/kshorts-hash-test-' + Date.now() + '.bin';
-  nodeFs.writeFileSync(tmpFile, Buffer.from('K-Shorts installer test payload'));
-  const expected = nodeCrypto.createHash('sha256').update(Buffer.from('K-Shorts installer test payload')).digest('hex');
-  pendingAsyncTests.push(H.sha256OfFile(tmpFile).then((actual) => {
-    assert(actual === expected, '실제 파일 SHA-256 계산이 기준값과 일치');
-    nodeFs.appendFileSync(tmpFile, 'x');
-    return H.sha256OfFile(tmpFile);
-  }).then((tampered) => {
-    assert(tampered !== expected, '1바이트 변조 시 SHA-256 불일치 감지');
-    nodeFs.unlinkSync(tmpFile);
-  }).catch((e) => assert(false, 'sha256OfFile 실행 오류: ' + e.message)));
-
-  // 소스 연결 확인
-  assert(mainTsSource.includes('actualSha256 !== expectedSha256') && mainTsSource.includes('fs.unlinkSync(tempInstallerPath)'), 'perform-update에 해시 불일치 시 삭제 후 실행 중단 로직 탑재');
-  assert(mainTsSource.includes("!isTrustedUpdateUrl(downloadUrl) || !expectedSha256"), 'perform-update에 출처/체크섬 없으면 자동 설치 거부 로직 탑재');
-  assert(mainTsSource.includes('pickInstallerAsset(releaseData.assets, tagName)'), 'check-update가 Setup 설치 파일만 선택하도록 연동');
+  const updateApiNames = ['getAppVersion', 'checkUpdate', 'performUpdate', 'onUpdateStatus'];
+  assert(updateApiNames.every((name) => !preloadSource.includes(name)), 'preload.ts에서 업데이트 IPC API 제거 확인');
+  assert(!mainTsSource.includes('check-update') && !mainTsSource.includes('perform-update') && !mainTsSource.includes('update-status'), 'main.ts에서 업데이트 IPC 핸들러 제거 확인');
+  assert(!appSource.includes('UpdateModal') && !appSource.includes('UpdateNotificationToast') && !appSource.includes('checkUpdate'), 'App.tsx에서 업데이트 체크 및 UI 제거 확인');
+  const aiSettingsSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'AISettingsPage.tsx'), 'utf8');
+  assert(!aiSettingsSource.includes('githubRepo') && !aiSettingsSource.includes('자동 업데이트'), 'AI 설정에서 자동 업데이트 저장소 설정 제거 확인');
+  assert(!fs.existsSync(path.join(__dirname, '..', 'src', 'components', 'UpdateModal.tsx')) && !fs.existsSync(path.join(__dirname, '..', 'src', 'components', 'UpdateNotificationToast.tsx')), '업데이트 전용 UI 파일 제거 확인');
 }
 
 // ----------------------------------------------------
-// 테스트 33: 설치 파일 체크섬(.sha256) 생성 스크립트 실제 실행 & 업데이터 파서 호환 검증
+// 테스트 33: 설치 파일 체크섬(.sha256) 생성 스크립트 검증
 // ----------------------------------------------------
-console.log('\n--- [테스트 33] make-checksum.js 실행 및 생성된 .sha256 ↔ 업데이터 파서 호환 ---');
+console.log('\n--- [테스트 33] make-checksum.js 실행 및 체크섬 파일 검증 ---');
 {
   const { spawnSync } = require('child_process');
   const os = require('os');
@@ -785,22 +731,14 @@ console.log('\n--- [테스트 33] make-checksum.js 실행 및 생성된 .sha256 
   assert(fs.existsSync(sumPath), '<설치파일>.sha256 파일 생성 확인');
   const sumText = fs.existsSync(sumPath) ? fs.readFileSync(sumPath, 'utf8') : '';
   const want = crypto.createHash('sha256').update(payload).digest('hex');
-  assert(sumText === `${want}  ${exeName}\n`, '.sha256 내용이 "<해시>  <파일명>" 형식이며 실제 SHA-256과 일치');
-  // 업데이터의 parseSha256(실제 코드)로 GitHub식 파일명(공백→점)에서도 읽히는지 확인
-  const startIdx = mainTsSource.indexOf('// ---- 업데이트 설치 파일 무결성/출처 검증 헬퍼 ----');
-  const endIdx = mainTsSource.indexOf('function downloadFileWithProgress(');
-  const tsLib2 = require('typescript');
-  const js2 = tsLib2.transpileModule(mainTsSource.slice(startIdx, endIdx) + '\nmodule.exports = { parseSha256 };', { compilerOptions: { module: tsLib2.ModuleKind.CommonJS, target: tsLib2.ScriptTarget.ES2020 } }).outputText;
-  const m2 = { exports: {} };
-  new Function('module', 'exports', 'require', 'fs', 'crypto', 'fetch', 'AbortController', js2)(m2, m2.exports, require, fs, crypto, undefined, AbortController);
-  assert(m2.exports.parseSha256(sumText, exeName) === want, '생성된 .sha256을 업데이터 parseSha256이 동일 해시로 해석');
-  assert(m2.exports.parseSha256(sumText, 'K-Shorts.Studio-Setup-9.9.9.exe') === want, 'GitHub 업로드 후 파일명(공백→점)에서도 해석');
-  // 설치 파일이 없을 때는 실패 종료
+  assert(sumText === `${want}  ${exeName}\n`, '.sha256 내용이 실제 설치 파일의 SHA-256과 일치');
   const bad = spawnSync(process.execPath, [script, '--dir', tmpDir, '--version', '0.0.1'], { encoding: 'utf8' });
   assert(bad.status === 1 && !fs.existsSync(path.join(tmpDir, 'K-Shorts Studio-Setup-0.0.1.exe.sha256')), '설치 파일이 없으면 exit 1 및 체크섬 파일 미생성');
   fs.rmSync(tmpDir, { recursive: true, force: true });
-  assert(mainTsSource.includes('K-Shorts[ .]Studio-Setup-') && fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8').includes('make-checksum.js'), 'package.json dist 스크립트에 체크섬 생성 연동 확인');
+  const publisherSource = fs.readFileSync(path.join(__dirname, 'publish-release.js'), 'utf8');
+  assert(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8').includes('make-checksum.js'), 'package.json dist 스크립트에 체크섬 생성 연동 확인');
   assert(fs.readFileSync(path.join(__dirname, '..', 'make-installer.bat'), 'utf8').includes('make-checksum.js'), 'make-installer.bat에 체크섬 생성 단계 연동 확인');
+  assert(!publisherSource.includes('update.json'), '릴리스 게시 스크립트가 앱 업데이트 manifest를 게시하지 않음');
 }
 
 // ----------------------------------------------------

@@ -167,8 +167,6 @@ export interface AppSettings {
   gpuEncoder?: 'auto' | 'nvenc' | 'qsv' | 'cpu';
   highlightKeywords?: boolean;
   transitionType?: 'cut' | 'fade' | 'zoom';
-  // Auto-Update & Distribution
-  githubRepo?: string; // e.g. "username/kshorts-desktop"
 }
 
 export interface GpuAccelerationInfo {
@@ -235,22 +233,6 @@ export interface RenderProgressData {
   progress: number;
   message: string;
   errorDetails?: string;
-}
-
-export interface UpdateCheckResult {
-  success: boolean;
-  hasUpdate?: boolean;
-  message: string;
-  currentVersion?: string;
-  latestVersion?: string;
-  currentCommit?: string;
-  latestCommit?: string;
-  latestCommitMsg?: string;
-  newCommitCount?: number;
-  downloadUrl?: string;
-  sha256?: string;
-  updateType?: 'installer' | 'git' | 'manual';
-  error?: string;
 }
 
 export interface StockVideoItem {
@@ -366,6 +348,7 @@ export interface VideoAnalysisResult {
   aspectRatio?: string;
   hasAudio?: boolean;
   audioCodec?: string;
+  analysisMode?: 'signal' | 'semantic';
   clips?: LongToShortsClip[];
   error?: string;
 }

@@ -49,18 +49,6 @@ export const electronAPI = {
   // Network Connectivity
   checkNetworkStatus: (): Promise<{ online: boolean }> => ipcRenderer.invoke('check-network-status'),
 
-  // One-Click App Update & Sync
-  getAppVersion: (): Promise<string> =>
-    ipcRenderer.invoke('get-app-version'),
-  checkUpdate: (): Promise<import('../src/types').UpdateCheckResult> =>
-    ipcRenderer.invoke('check-update'),
-  performUpdate: (params?: { downloadUrl?: string; latestVersion?: string; sha256?: string }): Promise<{ success: boolean; message?: string; error?: string }> =>
-    ipcRenderer.invoke('perform-update', params),
-  onUpdateStatus: (callback: (data: { message: string }) => void) => {
-    const handler = (_: any, data: any) => callback(data);
-    ipcRenderer.on('update-status', handler);
-    return () => ipcRenderer.removeListener('update-status', handler);
-  },
   // Smart Telegram Notification & Multi-Platform Export
   testTelegramNotification: (params: { botToken: string; chatId: string }): Promise<{ success: boolean; error?: string }> =>
     ipcRenderer.invoke('test-telegram-notification', params),
@@ -143,7 +131,7 @@ export const electronAPI = {
   // 5. Video-to-Shorts & Long-to-Shorts Highlight Analyzer & Smart Cutter
   selectSourceVideo: (): Promise<string | null> =>
     ipcRenderer.invoke('select-source-video'),
-  analyzeVideoForShorts: (params: { videoPath: string }): Promise<import('../src/types').VideoAnalysisResult> =>
+  analyzeVideoForShorts: (params: { videoPath: string; semanticAnalysis?: boolean }): Promise<import('../src/types').VideoAnalysisResult> =>
     ipcRenderer.invoke('analyze-video-for-shorts', params),
   renderVideoToShorts: (params: import('../src/types').VideoToShortsParams): Promise<import('../src/types').VideoToShortsResult> =>
     ipcRenderer.invoke('render-video-to-shorts', params),
