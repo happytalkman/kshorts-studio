@@ -3148,8 +3148,8 @@ function createWindow() {
   });
 
   // Relay renderer console messages to terminal so errors are immediately visible
-  mainWindow.webContents.on('console-message', (_event, _level, message, line, sourceId) => {
-    console.log(`[Renderer Console] ${message} (${sourceId}:${line})`);
+  mainWindow.webContents.on('console-message', ({ message, lineNumber, sourceId }) => {
+    console.log(`[Renderer Console] ${message} (${sourceId}:${lineNumber})`);
   });
   mainWindow.webContents.on('did-fail-load', (_e, errCode, errDesc, url) => {
     console.error(`[Renderer Load Fail] ${errCode}: ${errDesc} at ${url}`);
