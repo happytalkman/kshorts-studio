@@ -63,7 +63,7 @@ Pick or type a topic and get a script, hook lines and thumbnail copy. One-click 
 <td width="50%" valign="top">
 
 ### 🎥 Video → Shorts
-Upload a video to rank up to three candidate clips using local sound/scene signals, then export them as 9:16 shorts. Optionally enable OpenAI Whisper transcription and GPT-4o-mini semantic ranking to find self-contained hooks, reveals and insights. This sends audio to OpenAI and may incur API charges; it is off by default and requires confirmation. Keep or remove the original audio and add BGM and a title.
+Upload a video to rank up to three candidate clips using local sound/scene signals, then export them as 9:16 shorts. Optionally enable OpenAI Whisper transcription and GPT-4o-mini semantic ranking to find self-contained hooks, reveals and insights. This sends audio to OpenAI and may incur API charges; it is off by default and requires confirmation. Keep or remove the original audio and mix BGM; the entered title is saved as project metadata.
 
 <img src="docs/screenshots/video-to-shorts.png" alt="Video to shorts screen">
 
@@ -118,6 +118,47 @@ All API keys are optional. Without keys the app uses a built-in rule-based scrip
 
 ---
 
+## 🆕 Latest enhancement: semantic long-form highlight discovery
+
+Version 1.4.16 provides two ways to find short-form moments in an existing video. **Local signal analysis remains the default.** OpenAI semantic analysis is optional and requires an explicit user choice and confirmation immediately before it runs.
+
+### Analysis modes
+
+| | Local signal analysis (default) | OpenAI semantic analysis (optional) |
+|---|---|---|
+| Input | Video/audio signals inspected locally by FFmpeg | Audio extracted from the video and timestamped transcript |
+| External transfer | None for this analysis path | Audio to Whisper; transcript text to GPT-4o-mini |
+| Selection basis | Relative sound activity and scene changes | Self-contained hooks, useful insights, reveals and story turns |
+| Result | Up to three candidates with activity scores and signal explanations | Up to three candidates with editorial scores and selection reasons |
+| Default | Enabled | Off; requires a configured key, opt-in and confirmation |
+| Cost | No OpenAI API charge for this analysis path | OpenAI API charges may apply |
+
+Scores are editorial aids for prioritizing review. They do not predict or guarantee views, watch time, recommendation placement, or virality.
+
+### Semantic-analysis pipeline
+
+1. The user saves an OpenAI API key and opts into semantic analysis.
+2. Before processing, the app asks the user to confirm that audio and transcript text will be sent to OpenAI and that API charges may apply. Cancelling sends no analysis request.
+3. FFmpeg extracts mono, 16 kHz, 48 kbps MP3 audio and divides it into 10-minute chunks.
+4. Chunks are sent sequentially to OpenAI Whisper `whisper-1` for timestamped transcription. Chunk-relative timestamps are offset back to absolute positions in the source video.
+5. Transcript windows are ranked with GPT-4o-mini in 10-minute windows with a one-minute overlap. The model looks for hooks, insights, surprising reveals, and clear story turns, and returns candidate titles, reasons, and scores.
+6. The app validates times and durations (8–45 seconds), requires a title and reason, bounds scores, removes invalid and overlapping candidates, and displays up to three.
+7. The user reviews a recommendation or edits the time range, selects render options, and starts rendering.
+
+Long videos create more transcription chunks and ranking requests, increasing cost and wait time. The current app does not estimate total charges, impose a maximum analysis duration, provide a cancel button, or show per-chunk progress. For very long videos, consider trimming the source first or using local analysis. Results can vary with audio quality and speech content.
+
+### Local boundary alignment and rendering
+
+- Local analysis uses FFmpeg scene-change and silence signals. When both audio and scene signals are present, relative sound activity contributes 70% and scene-change count 30%; when only one signal is available, candidates are scored from that signal.
+- Candidate boundaries may move to nearby silence edges. The adjustment tolerance is the smaller of 10% of candidate duration or 2.5 seconds, and at least 80% of the original candidate duration is preserved.
+- Users can choose a candidate or manually edit its start and end times.
+- Render options include 9:16 smart center crop or blurred padding, keeping or removing source audio, one of five built-in BGM tracks or silence, and BGM volume control. The MP4 and any generated thumbnail are saved to the output directory and project history.
+- The title-style and sound-effect controls visible on the video-analysis screen are not currently connected to this renderer. The title is saved as project metadata; rendered title overlays and those sound effects are not guaranteed and remain follow-up work.
+
+See the [Product Requirements Document](docs/PRD.md) for detailed requirements, limits and roadmap.
+
+---
+
 ## 🔄 Pipeline
 
 ```mermaid
@@ -154,6 +195,16 @@ npm start       # run
 
 > 💡 Edge-TTS is installed into the user folder on first use. If the PC has no Python, an embedded Python is installed as well.
 
+### Preparing to create shorts from a video
+
+1. Open **Video → Shorts** and select or drop a local video.
+2. Local analysis works without an API key. To use OpenAI semantic analysis, save an OpenAI API key in **AI and engine settings** and enable the option.
+3. Semantic analysis requires an audio track. Read and approve the data-transfer and cost notice shown before processing.
+4. Review the candidates, select one, or edit the start and end times.
+5. Choose the vertical framing and audio options, then render. Ensure the source and output locations have enough free disk space.
+
+The analysis currently accepts MP4, MOV, MKV, AVI, WebM, TS, and M4V extensions. Actual decoding also depends on the codecs and integrity of the input file.
+
 ---
 
 ## 📦 Building the installer
@@ -187,8 +238,22 @@ npm run dist:win   # writes the NSIS installer and a .sha256 file to release/
 - Projects and settings are stored under `kshorts-data` in the Electron `userData` folder.
 - API keys, tokens, secrets and the license key are encrypted with the OS key store (Windows DPAPI via Electron `safeStorage`).
 - Optional semantic clip analysis sends audio to OpenAI for transcription and transcript text for ranking only after opt-in and confirmation; OpenAI API charges may apply. Local signal analysis remains the default.
+- Temporary audio chunks are created in the operating system temporary directory and removed when processing exits. External processing and data retention are subject to OpenAI's terms and policies.
 - Packaged builds run with `webSecurity` and `sandbox` enabled.
 - External tools (ffmpeg, ffprobe) are run with argument arrays, never through a shell.
+- The in-app automatic update feature has been removed. Check and install new versions manually from the release distribution path.
+
+---
+
+## 📌 Current scope and known limitations
+
+- AI content and local activity scores are editorial estimates; they do not guarantee views or viral performance.
+- OpenAI semantic analysis of long videos creates more API requests, cost, and wait time as duration increases. Cost estimation, a total-duration cap, cancellation, and detailed progress are not currently available.
+- The Electron main process can read `OPENAI_API_KEY` from the environment, but the current UI enables the option based on a key saved in AI settings. Saving the key through the settings UI is the supported user path.
+- The title-style and sound-effect controls on the video-analysis page do not currently affect rendered clips. Use a separate editor if a title overlay or those sound effects are required in the output.
+- Scheduled and automatic publishing depends on external platform APIs, account permissions, and quotas. Verify account configuration and published results.
+
+Detailed functional requirements, user flows, technical behavior, acceptance criteria, and follow-up work are in [docs/PRD.md](docs/PRD.md).
 
 ---
 
